@@ -41,8 +41,8 @@
             "implantation": {
                 "tab_title": "Implantation",
                 "buttonTsvOpen": "Import from TSV",
-                "guide_params_title": "Select electrodes configuration.",
-                "guide_params_text": "Choose from the configuration dropdown or manually input electrode configuration parameters.",
+                "guide_params_title": "Select electrodes default configuration.",
+                "guide_params_text": "Choose from the configuration dropdown. Each electrode configuration can be set when adding a new one.",
                 "guide_configure_electrodes_title": "Configure electrodes.",
                 "guide_configure_electrodes_text": "For each electrode, specify the label, the lateralization and number of contacts. To add an electrode click on the + button.",
                 "guide_select_contact_title": "Select contact to specify placement.",
@@ -53,6 +53,8 @@
                 "guide_goto_stimulations_text": "All contacts locations are configured! To continue, click on the \"Stimulations\" tab to record stimulation parameters and results.",
                 "selected_contacts": "Selected contact",
                 "electrodeConfiguration": "Electrodes Configuration",
+                "defaultElectrodeConfigurationSelectLabel": "Default Configuration",
+                "electrodeConfigurationLabel": "Configuration",
                 "contactDiameterLabel": "Contact diameter (mm)",
                 "contactSeparationLabel": "Contact separation (mm)",
                 "contactLengthLabel": "Contact length (mm)",
@@ -109,6 +111,12 @@
                 "guide_alert_no_electrode_text": "Go to the implantation tab to configure electrode and contact placement.",
                 "guide_alert_fill_task_and_params_title": "Configure stimulation parameters and select task performed",
                 "guide_alert_fill_task_and_params_text": "Please configure stimulation parameters (amplitude, frequency, duration) for selected contact. If a task is performed for this stimulation, please select it (upper right portion of the screen). When ready, press the button to save the time of the stimulation.",
+                "validations": {
+                    "amplitude": "Amplitude must be greater than 0",
+                    "frequency": "Frequency must be greater than 0",
+                    "duration": "Duration must be greater than 0",
+                    "length_path": "Length path must be greater than 0"
+                },
                 "contacts_title": "Contacts",
                 "parameters_title": "Parameters",
                 "amplitude_label": "Amplitude",
@@ -120,10 +128,12 @@
                 "task_last_used_title": "Last used",
                 "task_other_value_label": "Other",
                 "task_no_task_used": "No task used",
-                "no_task_selected": "Please select a task before stimulation",
+                "no_task_selected": "Please select a task and stimulation parameters before stimulation",
                 "set_time_label_now": "Set current time",
                 "set_time_label_custom": "Specify a time",
                 "saveButtonLabel": "Save",
+                "updateButtonLabel": "Update",
+                "cancelButtonLabel": "Cancel",
                 "numberOfStimulationsLabel": "Stimulations: ",
                 "viewResultsForPointIdLabel": "View results",
                 "effect": {
@@ -140,6 +150,7 @@
                     "last_used": "Last used",
                     "epi_manifestation_options_labels": {
                         "typical_aura": "Typical Aura",
+                        "atypical_aura": "Atypical Aura",
                         "typical_crisis": "Typical Crisis",
                         "atypical_crisis": "Atypical Crisis",
                         "other": "Other"
@@ -180,8 +191,16 @@
                 "alert_no_data_title": "No data!",
                 "alert_no_data_text": "There is no data to display. Complete the implantation and stimulation tabs first.",
                 "button_filter_off": "Reset filters",
+                "button_filter_relevant": "Relevant",
+                "button_filter_relevant_tooltip": "Show only stimulations with cognitive effects, epileptic manifestations, post-discharges, or crises",
                 "button_select_columns": "Select columns",
                 "button_download_csv": "Download as CSV",
+                "button_download_pdf": "Download as PDF",
+                "records_shown_total": "{{count}} of {{total}} records shown",
+                "confirm_delete_title": "Delete stimulation?",
+                "confirm_delete_text": "This action cannot be undone.",
+                "confirm_delete_confirm": "Delete",
+                "confirm_delete_cancel": "Cancel",
                 "results_table": {
                     "implantation_group_title": "Implantation",
                     "electrode_title": "Electrode",
@@ -204,7 +223,11 @@
                     "post_discharge_title": "Post Discharge",
                     "post_discharge_details_title": "Post Discharge Details",
                     "crisis_title": "Crisis",
-                    "crisis_comments_title": "Crisis (comments)"
+                    "crisis_comments_title": "Crisis (comments)",
+                    "action_title": "Actions",
+                    "delete_tooltip": "Delete stimulation",
+                    "edit_tooltip": "Edit stimulation",
+                    "actions_group_title": "Actions"
                 }
             }
         },
