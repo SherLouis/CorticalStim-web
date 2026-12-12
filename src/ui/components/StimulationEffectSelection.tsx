@@ -30,7 +30,7 @@ export default function StimulationEffectSelection({ form, observed_effect_last_
             if (existingIndex !== -1) {
                 setActiveEffectIndex(existingIndex);
             } else {
-                const newEffects = [...filtered, effect];
+                const newEffects = [...filtered, { ...effect }];
                 form.setFieldValue('observed_effect', newEffects);
                 setActiveEffectIndex(newEffects.length - 1);
             }

@@ -437,3 +437,51 @@ test('updateStimulation handles out of bounds indices gracefully', () => {
     store.updateStimulation(0, 0, 999, updatedStimulation);
     expect(store.session.electrodes[0].stimulationPoints[0].stimulations[0].time).toBe('2024-01-01T10:00:00Z');
 });
+
+test('loadFromJson restores the five most recent unique tasks and effects', () => {
+    const source = new StimulationSessionStore();
+    const config = { id: 'cfg', manufacturer: '', model: 'test', nContacts: 2, separation: 1, diameter: 1, length: 1 };
+    source.loadFromJson(JSON.stringify({
+        schemaVersion: 2,
+        patientId: 'p1',
+        electrodeParameters: config,
+        usedElectrodeConfigs: [config],
+        electrodes: [],
+    }));
+    source.addElectrode('E1');
+
+    const tasks = ['Task 0', 'Task 1', 'Task 2', 'Task 3', 'Task 4', 'Task 0', 'Task 5'];
+    const effects = ['Effect 0', 'Effect 1', 'Effect 2', 'Effect 3', 'Effect 4', 'Effect 1', 'Effect 5'];
+    tasks.forEach((task, index) => {
+        source.addStimulation(0, 0, {
+            time: new Date(Date.UTC(2024, 0, 1, 10, index)).toISOString(),
+            parameters: new StimulationParameters({ amplitude: index + 1 }),
+            task: { category: task, subcategory: '', characteristic: '' },
+            effect: {
+                observed_effect: [{ class: effects[index], descriptor: '', details: '' }],
+                observed_effect_comments: '',
+                epi_manifestation: '',
+                contact_in_epi_zone: 'unknown',
+                contact_in_epi_zone_comments: '',
+                post_discharge: false,
+                pd_duration: undefined,
+                pd_local: 'local',
+                pd_type: '',
+                crisis: false,
+                crisis_comments: '',
+            },
+        });
+    });
+
+    const loaded = new StimulationSessionStore();
+    loaded.loadFromJson(source.toJson());
+
+    expect(loaded.lastTaskValues.map(task => task.category)).toEqual([
+        'Task 5', 'Task 0', 'Task 4', 'Task 3', 'Task 2',
+    ]);
+    expect(loaded.lastCognitiveEffectValues.map(effect => effect.class)).toEqual([
+        'Effect 5', 'Effect 1', 'Effect 4', 'Effect 3', 'Effect 2',
+    ]);
+    expect(loaded.lastParams.amplitude).toBe(7);
+    expect(loaded.isDirty).toBe(false);
+});

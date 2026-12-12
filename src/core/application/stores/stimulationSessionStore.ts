@@ -1,5 +1,7 @@
 import { makeAutoObservable, makeObservable, observable } from 'mobx';
 
+import { StimulationParametersFormValues, StimulationTaskFormValues, StimulationObservedEffectFormValues } from '@/ui/core/types';
+
 import { Electrode } from '../../domain/electrode';
 import { ElectrodeConfig } from '../../domain/electrodeConfig';
 import { StimulationSession } from '../../domain/session';
@@ -7,6 +9,8 @@ import { Stimulation } from '../../domain/stimulation';
 import { StimulationLocation, StimulationPoint } from '../../domain/stimulationPoint';
 import { getElectrodeConfigs } from '../services/electrodeConfigCatalog';
 import { SessionPersistenceService } from '../services/sessionPersistenceService';
+
+const MAX_LAST_USED_VALUES = 5;
 
 /**
  * Shape of the serializable session values (v2, camelCase) - matches StimulationSession domain shape.
@@ -44,6 +48,15 @@ export class StimulationSessionStore {
 
     /** Serialized snapshot at last successful save/load for diff comparison. */
     lastSavedSnapshot: StimulationSessionValues | null = null;
+
+    /** Last used task values (transient, not serialized to session JSON). */
+    lastTaskValues: StimulationTaskFormValues[] = [];
+
+    /** Last used cognitive effect values (transient, not serialized to session JSON). */
+    lastCognitiveEffectValues: StimulationObservedEffectFormValues[] = [];
+
+    /** Last used stimulation parameters (transient, not serialized to session JSON). */
+    lastParams: StimulationParametersFormValues = { amplitude: 1.0, duration: 0, frequency: 0, lengthPath: 0 };
 
     /**
      * Make a plain electrode object observable so that mutations to its
@@ -262,6 +275,45 @@ export class StimulationSessionStore {
         this.session.usedElectrodeConfigs = (loaded.usedElectrodeConfigs ?? []).map((c) => ({ ...c }));
         this.session.electrodes.splice(0, this.session.electrodes.length,
             ...loaded.electrodes.map((e) => this.makeElectrodeObservable({ ...e } as Electrode)));
+
+        // Assign the default electrode config to imported electrodes that lack one,
+        // when the default config's contact count matches the electrode's contact count.
+        const defaultConfig = this.session.electrodeParameters;
+        if (defaultConfig) {
+            this.session.electrodes.forEach((electrode) => {
+                if (!electrode.configId) {
+                    const contactCount = electrode.stimulationPoints.length + 1;
+                    if (defaultConfig.nContacts === contactCount) {
+                        electrode.configId = defaultConfig.id;
+                        this.ensureElectrodeConfig(defaultConfig);
+                    }
+                }
+            });
+        }
+
+        // Rebuild recent values from saved stimulations without serializing them.
+        this.lastTaskValues = [];
+        this.lastCognitiveEffectValues = [];
+        this.lastParams = { amplitude: 1.0, duration: 0, frequency: 0, lengthPath: 0 };
+
+        const stimulations: Stimulation[] = [];
+        for (const electrode of this.session.electrodes) {
+            for (const point of electrode.stimulationPoints) {
+                stimulations.push(...point.stimulations);
+            }
+        }
+        stimulations.sort((a, b) => a.time.localeCompare(b.time));
+        for (const stimulation of stimulations) {
+            this.pushLastTask(stimulation.task);
+            stimulation.effect.observed_effect?.forEach((effect) => this.pushLastEffect(effect));
+            this.lastParams = {
+                amplitude: stimulation.parameters.amplitude,
+                duration: stimulation.parameters.duration,
+                frequency: stimulation.parameters.frequency,
+                lengthPath: stimulation.parameters.lengthPath,
+            };
+        }
+
         this.isDirty = false;
         this.lastSavedSnapshot = this.session.toValues();
     }
@@ -326,6 +378,40 @@ export class StimulationSessionStore {
             (updated as Electrode).stimulationPoints = points;
         }
         this.session.electrodes[index] = updated as Electrode;
+        this.markDirty();
+    }
+
+    /** Add a task to the most-recent-first list, keeping up to five unique values. */
+    pushLastTask(task: StimulationTaskFormValues) {
+        if (!task.category || task.category === '-') return;
+        this.lastTaskValues = [
+            { ...task },
+            ...this.lastTaskValues.filter(value =>
+                value.category !== task.category ||
+                value.subcategory !== task.subcategory ||
+                value.characteristic !== task.characteristic
+            ),
+        ].slice(0, MAX_LAST_USED_VALUES);
+        this.markDirty();
+    }
+
+    /** Add an effect to the most-recent-first list, keeping up to five unique values. */
+    pushLastEffect(effect: StimulationObservedEffectFormValues) {
+        if (!effect.class || effect.class === 'None') return;
+        this.lastCognitiveEffectValues = [
+            { ...effect },
+            ...this.lastCognitiveEffectValues.filter(value =>
+                value.class !== effect.class ||
+                value.descriptor !== effect.descriptor ||
+                value.details !== effect.details
+            ),
+        ].slice(0, MAX_LAST_USED_VALUES);
+        this.markDirty();
+    }
+
+    /** Save last used stimulation parameters. */
+    setLastParams(values: StimulationParametersFormValues) {
+        this.lastParams = values;
         this.markDirty();
     }
 }

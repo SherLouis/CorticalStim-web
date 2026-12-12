@@ -3,7 +3,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ActionIcon, Alert, Box, Button, Center, Divider, Flex, Group, GroupProps, HoverCard, Modal, Popover, ScrollArea, SimpleGrid, Stack, Text, Title, useMantineTheme } from "@mantine/core";
 import { DateTimePicker, DateValue } from "@mantine/dates";
 import { useForm, UseFormReturnType } from "@mantine/form";
-import { useListState } from "@mantine/hooks";
 import { IconAlertCircle, IconCancel, IconCheck, IconCircleCheck, IconCircleX, IconClockCheck, IconClockEdit, IconEye, IconTrash } from "@tabler/icons-react";
 import { t } from "i18next";
 import { useTranslation } from "react-i18next";
@@ -15,10 +14,10 @@ import { computeChargeDensity, getStimPointDisplayLabel, getStimPointLabel } fro
 import { toStimulation } from "@/ui/application/mappers/stimulationMapper";
 import Section from "@/ui/components/Section";
 import StimulatedContact, { getStimulatedStyledContactBorderStyle, getStimulatedStyledContactColor } from "@/ui/components/StimulatedContact";
-import StimulationEffectSelection, { formatEegPostDichargeLocale, formatEpiManifestation, formatSelectedObservedEffect, NO_EFFECT } from "@/ui/components/StimulationEffectSelection";
+import StimulationEffectSelection, { formatEegPostDichargeLocale, formatEpiManifestation, formatSelectedObservedEffect } from "@/ui/components/StimulationEffectSelection";
 import StimulationParametersSelection from "@/ui/components/StimulationParametersSelection";
-import StimulationTaskSelection, { formatSelectedTask, NO_TASK } from "@/ui/components/StimulationTaskSelection";
-import { StimulationEffectsValues, StimulationObservedEffectFormValues, StimulationParametersFormValues, StimulationTaskFormValues } from "@/ui/core/types";
+import StimulationTaskSelection, { formatSelectedTask } from "@/ui/components/StimulationTaskSelection";
+import { StimulationEffectsValues, StimulationParametersFormValues, StimulationTaskFormValues } from "@/ui/core/types";
 
 
 import { TabProperties } from "./tab_properties";
@@ -39,7 +38,7 @@ const StimulationsTab = function StimulationsTab({ store, viewPointSummary, edit
     const [selectedPoint, setSelectedPoint] = useState<string>(isEditMode && editStimulation ? getStimPointLabel(store.session.electrodes[editStimulation.electrodeIndex].label, editStimulation.stimPointIndex) : "");
     const [showConfirmNoSave, setShowConfirmNoSave] = useState<boolean>(false);
 
-    const [stimulationTime, setStimulationTime] = useState<string>(isEditMode && editStimulation ? store.session.electrodes[editStimulation.electrodeIndex].stimulationPoints[editStimulation.stimPointIndex].stimulations[editStimulation.stimulationIndex].time : "");
+    const [stimulationTime, setStimulationTime] = useState<string>(isEditMode && editStimulation ? store.session.electrodes[editStimulation.electrodeIndex].stimulationPoints[editStimulation.stimulationIndex].stimulations[editStimulation.stimulationIndex].time : "");
 
     // Forms
     const params_form = useForm<StimulationParametersFormValues>({
@@ -55,12 +54,7 @@ const StimulationsTab = function StimulationsTab({ store, viewPointSummary, edit
     const task_form = useForm<StimulationTaskFormValues>({ initialValues: { category: "", subcategory: "", characteristic: "" } });
     const effect_form = useForm<StimulationEffectsValues>({ initialValues: { observed_effect: [], observed_effect_comments: "", epi_manifestation: "", contact_in_epi_zone: "unknown", contact_in_epi_zone_comments: "", post_discharge: false, pd_duration: undefined, pd_local: "local", pd_type: "", crisis: false, crisis_comments: "" } });
 
-    // Last used values
-    const [lastTaskValues, lastTaskValuesHandlers] = useListState<{ category: string; subcategory: string; characteristic: string }>();
-    const [lastCognitiveEffectValues, lastCognitiveEffectValuesHandlers] = useListState<StimulationObservedEffectFormValues>();
-    const MAX_LAST_TASK = 5;
-    const MAX_LAST_EFFECT = 5;
-
+    // Last used values (read from store so they survive tab switching when keepMounted={false}).
     // Load existing stimulation data when in edit mode
     useEffect(() => {
         if (!isEditMode || !editStimulation || !store) {
@@ -115,6 +109,16 @@ const StimulationsTab = function StimulationsTab({ store, viewPointSummary, edit
         loadedEditStimulationRef.current = { electrodeIndex, stimPointIndex, stimulationIndex };
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [isEditMode, editStimulation, store, getStimPointLabel]);
+
+    // Restore last used parameters when the tab (re)mounts after switching away.
+    const paramsRestoredRef = useRef<boolean>(false);
+    useEffect(() => {
+        if (!paramsRestoredRef.current) {
+            paramsRestoredRef.current = true;
+            params_form.setValues(store.lastParams);
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [store.lastParams, params_form]);
 
     const resetForNewPoint = (newPointId: string) => {
         // Do not reset params_form to keep previously selected values
@@ -187,38 +191,15 @@ const StimulationsTab = function StimulationsTab({ store, viewPointSummary, edit
         }
 
         // Save last used task
-        if (JSON.stringify(task_form.values) === JSON.stringify(NO_TASK)) {
-            // NO-OP - do not save no effect in last values
-        }
-        else if (lastTaskValues.map(t => formatSelectedTask(t)).includes(formatSelectedTask(task_form.values))) {
-            lastTaskValuesHandlers.reorder({ from: lastTaskValues.findIndex(t => formatSelectedTask(t) === formatSelectedTask(task_form.values)), to: 0 });
-        }
-        else {
-            lastTaskValuesHandlers.prepend(task_form.values);
-            if (lastTaskValues.length >= MAX_LAST_TASK) {
-                lastTaskValues.pop();
-            }
-        }
+        store.pushLastTask(task_form.values);
 
         // Save last used effect
         effect_form.values.observed_effect.forEach(effect => {
-            if (JSON.stringify(effect) === JSON.stringify(NO_EFFECT)) {
-                // NO-OP - do not save no effect in last values
-            }
-            else if (lastCognitiveEffectValues.map(e => formatSelectedObservedEffect(e)).includes(formatSelectedObservedEffect(effect))) {
-                lastCognitiveEffectValuesHandlers.reorder({ from: lastCognitiveEffectValues.findIndex(e => formatSelectedObservedEffect(e) === formatSelectedObservedEffect(effect)), to: 0 });
-            }
-            else {
-                lastCognitiveEffectValuesHandlers.prepend({
-                    class: effect.class,
-                    descriptor: effect.descriptor,
-                    details: effect.details
-                });
-                if (lastCognitiveEffectValues.length >= MAX_LAST_EFFECT) {
-                    lastCognitiveEffectValues.pop();
-                }
-            }
+            store.pushLastEffect(effect);
         });
+
+        // Save last used parameters
+        store.setLastParams({ ...params_form.values });
 
         // unselect point and reset inner forms to prepare for next stimulation
         resetForNewPoint('');
@@ -330,7 +311,7 @@ const StimulationsTab = function StimulationsTab({ store, viewPointSummary, edit
                         overflowX: "hidden",
                     }}>
                         <Stack h={"100%"} w={"100%"} spacing={0} display={selectedPoint !== '' ? 'flex' : 'none'}>
-                            <StimulationTaskSelection form={task_form} last_values={lastTaskValues} />
+                            <StimulationTaskSelection form={task_form} last_values={store.lastTaskValues} />
                             <StimulationParametersSelection form={params_form} />
                         </Stack>
 
@@ -371,7 +352,7 @@ const StimulationsTab = function StimulationsTab({ store, viewPointSummary, edit
                 }
                 { /** Stimulation point selected, and stimulation time is set => Display Stimulation Effect form */
                     selectedPoint !== '' && stimulationTime !== '' &&
-                    <StimulationEffectSelection form={effect_form} observed_effect_last_values={lastCognitiveEffectValues} />
+                    <StimulationEffectSelection form={effect_form} observed_effect_last_values={store.lastCognitiveEffectValues} />
                 }
             </Box>
         </Box>
