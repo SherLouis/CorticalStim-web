@@ -313,10 +313,12 @@ export class StimulationSessionStore {
     setElectrodeConfig(index: number, configId: string) {
         const electrode = this.session.electrodes[index];
         if (!electrode) return;
+        const oldCfg = electrode.configId ? this.session.usedElectrodeConfigs.find((c) => c.id === electrode.configId) : undefined;
         const cfg = this.session.usedElectrodeConfigs.find((c) => c.id === configId);
         const updated = { ...electrode, configId };
-        if (cfg) {
-            // reuse logic
+        // Only reset stimulation points when the number of contacts changes.
+        // Same contact count preserves existing point positioning.
+        if (cfg && (!oldCfg || oldCfg.nContacts !== cfg.nContacts)) {
             const points: StimulationPoint[] = [];
             for (let i = 0; i < cfg.nContacts - 1; i++) {
                 points.push({ index: i, location: { type: 'vep', vep: '', destrieux: '', mni: { x: 0, y: 0, z: 0 }, isWhiteMatter: false, isDone: false }, stimulations: [] });

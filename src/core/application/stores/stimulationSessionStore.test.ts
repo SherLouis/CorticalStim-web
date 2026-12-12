@@ -294,6 +294,37 @@ test('setElectrodes replaces electrode array and marks dirty', () => {
     expect(store.session.electrodes).toEqual([{ label: 'E1', side: 'left', confirmed: false, stimulationPoints: [] }]);
 });
 
+test('setElectrodeConfig same contact count preserves stimulation points', () => {
+    const store = new StimulationSessionStore();
+    store.loadFromJson(JSON.stringify({ schemaVersion: 2, patientId: 'p1', electrodeParameters: { id: 'cfg1', manufacturer: '', model: 't', nContacts: 2, separation: 1, diameter: 2, length: 3 }, electrodes: [] }));
+    store.addElectrode('E1');
+    store.updateStimulationPointLocation(0, 0, { type: 'mni', vep: '', destrieux: '', mni: { x: 10, y: 20, z: 30 }, isWhiteMatter: false, isDone: true } as StimulationLocation);
+
+    const cfg2 = { id: 'cfg2', manufacturer: 'M', model: 'Model', nContacts: 2, diameter: 0.9, separation: 3, length: 2.3 };
+    store.session.usedElectrodeConfigs.push(cfg2);
+    store.setElectrodeConfig(0, 'cfg2');
+
+    expect(store.session.electrodes[0].configId).toBe('cfg2');
+    expect(store.session.electrodes[0].stimulationPoints).toHaveLength(1);
+    expect(store.session.electrodes[0].stimulationPoints[0].location.mni).toEqual({ x: 10, y: 20, z: 30 });
+    expect(store.isDirty).toBe(true);
+});
+
+test('setElectrodeConfig different contact count regenerates stimulation points', () => {
+    const store = new StimulationSessionStore();
+    store.loadFromJson(JSON.stringify({ schemaVersion: 2, patientId: 'p1', electrodeParameters: { id: 'cfg1', manufacturer: '', model: 't', nContacts: 2, separation: 1, diameter: 2, length: 3 }, electrodes: [] }));
+    store.addElectrode('E1');
+
+    const cfg3 = { id: 'cfg3', manufacturer: 'M', model: 'Model', nContacts: 4, diameter: 0.9, separation: 3, length: 2.3 };
+    store.session.usedElectrodeConfigs.push(cfg3);
+    store.setElectrodeConfig(0, 'cfg3');
+
+    expect(store.session.electrodes[0].configId).toBe('cfg3');
+    expect(store.session.electrodes[0].stimulationPoints).toHaveLength(cfg3.nContacts - 1);
+    expect(store.session.electrodes[0].stimulationPoints[0].location.type).toBe('vep');
+    expect(store.isDirty).toBe(true);
+});
+
 test('updateStimulation replaces stimulation by indices', () => {
     const store = new StimulationSessionStore();
     store.loadFromJson(JSON.stringify({ schemaVersion: 2, patientId: 'p1', electrodeParameters: { id: 't', manufacturer: '', model: 't', nContacts: 2, separation: 1, diameter: 2, length: 3 }, electrodes: [] }));
