@@ -166,6 +166,16 @@ function ElectrodeSetupStep({ store }: TabProperties) {
             try {
                 const electrodes = parseMniImplantationFromTsv(fileReader.result as string);
                 if (store) {
+                    const defaultConfig = store.session.electrodeParameters;
+                    if (defaultConfig) {
+                        electrodes.forEach((electrode) => {
+                            const contactCount = electrode.stimulationPoints.length + 1;
+                            if (defaultConfig.nContacts === contactCount) {
+                                electrode.configId = defaultConfig.id;
+                                store.ensureElectrodeConfig(defaultConfig);
+                            }
+                        });
+                    }
                     store.setElectrodes(electrodes);
                 }
             }
