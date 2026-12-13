@@ -17,11 +17,11 @@ export interface StimulationObservedEffectFormValues {
     class: string;
     descriptor: string;
     details: string;
+    comment: string;
 }
 
 export interface StimulationEffectsValues {
     observed_effect: StimulationObservedEffectFormValues[];
-    observed_effect_comments: string;
     epi_manifestation: string;
     contact_in_epi_zone: string;
     contact_in_epi_zone_comments: string;
@@ -56,6 +56,7 @@ export interface Result {
     charge_density: number;
     task: string;
     cognitive_effect: string;
+    observed_effect_comments: string[];
     epi_manifestation: string;
     contact_in_epi_zone: string;
     contact_in_epi_zone_comments: string;

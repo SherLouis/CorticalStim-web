@@ -3,10 +3,9 @@ import { StimulationParametersFormValues, StimulationTaskFormValues, Stimulation
 
 const paramsValues: StimulationParametersFormValues = { amplitude: 2.0, duration: 5, frequency: 50, lengthPath: 300 };
 const taskValues: StimulationTaskFormValues = { category: 'language', subcategory: 'naming', characteristic: 'overt' };
-const observedEffectValues: StimulationObservedEffectFormValues = { class: 'motor', descriptor: 'speech arrest', details: '' };
+const observedEffectValues: StimulationObservedEffectFormValues = { class: 'motor', descriptor: 'speech arrest', details: '', comment: 'test' };
 const effectValues: StimulationEffectsValues = {
     observed_effect: [observedEffectValues],
-    observed_effect_comments: '',
     epi_manifestation: '',
     contact_in_epi_zone: 'unknown',
     contact_in_epi_zone_comments: '',
@@ -38,11 +37,12 @@ test('toStimulationObservedEffect maps form values to domain', () => {
     expect(effect.class).toBe('motor');
     expect(effect.descriptor).toBe('speech arrest');
     expect(effect.details).toBe('');
+    expect(effect.comment).toBe('test');
 });
 
 test('toStimulationEffects maps form values to domain', () => {
     const effects = toStimulationEffects(effectValues);
-    expect(effects.observed_effect).toEqual([{ class: 'motor', descriptor: 'speech arrest', details: '' }]);
+    expect(effects.observed_effect).toEqual([{ class: 'motor', descriptor: 'speech arrest', details: '', comment: 'test' }]);
     expect(effects.epi_manifestation).toBe('');
     expect(effects.post_discharge).toBe(false);
 });

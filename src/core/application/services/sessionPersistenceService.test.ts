@@ -92,8 +92,7 @@ test('load v1 legacy JSON migrates to v2 domain session', () => {
     expect(stim.parameters.frequency).toBe(50);
     expect(stim.parameters.lengthPath).toBe(300); // lenght_path typo migrated
     expect(stim.task.category).toBe('language');
-    expect(stim.effect.observed_effect).toEqual([{ class: 'motor', descriptor: 'speech arrest', details: '' }]); // single -> array
-    expect(stim.effect.observed_effect_comments).toBe('');
+    expect(stim.effect.observed_effect).toEqual([{ class: 'motor', descriptor: 'speech arrest', details: '', comment: '' }]); // single -> array, comment added
 });
 
 test('load v1 legacy JSON with observed_effect already array keeps array', () => {
@@ -171,25 +170,106 @@ test('load is idempotent for v2-shaped data without schemaVersion', () => {
     expect(electrode.stimulationPoints[0].location.isDone).toBe(true);
 });
 
-test('load v2 JSON with schemaVersion 2 is not migrated', () => {
+test('load v2 JSON with schemaVersion 2 migrates to v3', () => {
     const v2Json = JSON.stringify({
         schemaVersion: 2,
         patientId: 'v2-patient',
-        electrodeParameters: { id: 't', manufacturer: '', model: 't', nContacts: 0, separation: 1, diameter: 2, length: 3 },
-        electrodes: [],
+        electrodeParameters: { id: 't', manufacturer: '', model: 't', nContacts: 2, separation: 1, diameter: 2, length: 3 },
+        electrodes: [
+            {
+                label: 'A',
+                side: 'left',
+                nContacts: 2,
+                confirmed: false,
+                stimulationPoints: [
+                    {
+                        index: 0,
+                        location: { type: 'vep', vep: 'frontal', destrieux: '', mni: { x: 0, y: 0, z: 0 }, isWhiteMatter: false, isDone: false },
+                        stimulations: [
+                            {
+                                time: '2024-01-01T10:00:00Z',
+                                parameters: { amplitude: 1, duration: 1, frequency: 1, lengthPath: 1 },
+                                task: { category: 'c', subcategory: 's', characteristic: 'ch' },
+                                effect: {
+                                    observed_effect: [{ class: 'a', descriptor: 'b', details: 'c' }],
+                                    observed_effect_comments: 'root comment',
+                                    epi_manifestation: '',
+                                    contact_in_epi_zone: '',
+                                    contact_in_epi_zone_comments: '',
+                                    post_discharge: false,
+                                    pd_duration: undefined,
+                                    pd_local: '',
+                                    pd_type: '',
+                                    crisis: false,
+                                    crisis_comments: '',
+                                },
+                            },
+                        ],
+                    },
+                ],
+            },
+        ],
     });
 
     const session = SessionPersistenceService.load(v2Json) as StimulationSession;
-    expect(session.patientId).toBe('v2-patient');
-    expect(session.electrodes.length).toBe(0);
+    const stim = session.electrodes[0].stimulationPoints[0].stimulations[0];
+    // root comment moved into the first observed effect's comment
+    expect(stim.effect.observed_effect[0].comment).toBe('root comment');
+    expect((stim.effect as unknown as Record<string, unknown>).observed_effect_comments).toBeUndefined();
 });
 
-test('serialize adds schemaVersion 2', () => {
+test('serialize adds schemaVersion 3', () => {
     const session = new StimulationSession();
     session.patientId = 'serialize-patient';
     const json = SessionPersistenceService.serialize(session);
     const parsed = JSON.parse(json);
-    expect(parsed.schemaVersion).toBe(2);
+    expect(parsed.schemaVersion).toBe(3);
     expect(parsed.patientId).toBe('serialize-patient');
     expect(parsed.electrodes).toEqual([]);
+});
+
+test('v3 JSON round-trips without migration', () => {
+    const v3Json = JSON.stringify({
+        schemaVersion: 3,
+        patientId: 'v3-patient',
+        electrodeParameters: { id: 't', manufacturer: '', model: 't', nContacts: 0, separation: 1, diameter: 2, length: 3 },
+        electrodes: [
+            {
+                label: 'A',
+                side: 'left',
+                nContacts: 2,
+                confirmed: false,
+                stimulationPoints: [
+                    {
+                        index: 0,
+                        location: { type: 'vep', vep: 'frontal', destrieux: '', mni: { x: 0, y: 0, z: 0 }, isWhiteMatter: false, isDone: false },
+                        stimulations: [
+                            {
+                                time: '2024-01-01T10:00:00Z',
+                                parameters: { amplitude: 1, duration: 1, frequency: 1, lengthPath: 1 },
+                                task: { category: 'c', subcategory: 's', characteristic: 'ch' },
+                                effect: {
+                                    observed_effect: [{ class: 'a', descriptor: 'b', details: 'c', comment: 'my comment' }],
+                                    epi_manifestation: '',
+                                    contact_in_epi_zone: '',
+                                    contact_in_epi_zone_comments: '',
+                                    post_discharge: false,
+                                    pd_duration: undefined,
+                                    pd_local: '',
+                                    pd_type: '',
+                                    crisis: false,
+                                    crisis_comments: '',
+                                },
+                            },
+                        ],
+                    },
+                ],
+            },
+        ],
+    });
+
+    const session = SessionPersistenceService.load(v3Json) as StimulationSession;
+    const stim = session.electrodes[0].stimulationPoints[0].stimulations[0];
+    expect(session.patientId).toBe('v3-patient');
+    expect(stim.effect.observed_effect[0].comment).toBe('my comment');
 });

@@ -395,11 +395,15 @@ export class StimulationSessionStore {
         this.markDirty();
     }
 
-    /** Add an effect to the most-recent-first list, keeping up to five unique values. */
     pushLastEffect(effect: StimulationObservedEffectFormValues) {
         if (!effect.class || effect.class === 'None') return;
         this.lastCognitiveEffectValues = [
-            { ...effect },
+            {
+                class: effect.class,
+                descriptor: effect.descriptor,
+                details: effect.details,
+                comment: '',
+            },
             ...this.lastCognitiveEffectValues.filter(value =>
                 value.class !== effect.class ||
                 value.descriptor !== effect.descriptor ||

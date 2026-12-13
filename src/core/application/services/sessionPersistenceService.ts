@@ -2,20 +2,26 @@ import { StimulationFormValuesV1 } from './v1/schemas';
 import { ElectrodeConfig } from '../../domain/electrodeConfig';
 import { StimulationSession } from '../../domain/session';
 import { StimulationParameters } from '../../domain/stimulation';
+import { StimulationEffects, StimulationObservedEffect } from '../../domain/stimulationEffects';
 
 type StimulationSessionValues = ReturnType<StimulationSession['toValues']>;
 
 export class SessionPersistenceService {
-    static CURRENT_VERSION = 2;
+    static CURRENT_VERSION = 3;
 
     static load(json: string): StimulationSession {
         const raw = JSON.parse(json);
         const session = new StimulationSession();
-        if (raw.schemaVersion === this.CURRENT_VERSION || SessionPersistenceService.isV2Shaped(raw)) {
-            this.applyV2Values(session, raw as unknown as StimulationSessionValues);
+        if (raw.schemaVersion === this.CURRENT_VERSION) {
+            this.applyV3Values(session, raw as unknown as StimulationSessionValues);
+        } else if (raw.schemaVersion === 2 || SessionPersistenceService.isV2Shaped(raw)) {
+            const v2 = raw as unknown as StimulationSessionValues;
+            const v3 = this.migrateV2ToV3(v2);
+            this.applyV3Values(session, v3);
         } else {
-            const migrated = this.migrateV1ToV2(raw as StimulationFormValuesV1);
-            this.applyV2Values(session, migrated);
+            const v2 = this.migrateV1ToV2(raw as StimulationFormValuesV1);
+            const v3 = this.migrateV2ToV3(v2);
+            this.applyV3Values(session, v3);
         }
         return session;
     }
@@ -33,11 +39,49 @@ export class SessionPersistenceService {
         return 'nContacts' in first || 'stimulationPoints' in first;
     }
 
-    private static applyV2Values(session: StimulationSession, values: StimulationSessionValues) {
+    private static applyV3Values(session: StimulationSession, values: StimulationSessionValues) {
         session.patientId = values.patientId;
         session.electrodeParameters = values.electrodeParameters ? ({ ...values.electrodeParameters } as ElectrodeConfig) : undefined;
         session.usedElectrodeConfigs = (values.usedElectrodeConfigs ?? []).map((c) => ({ ...c }));
         session.electrodes.splice(0, session.electrodes.length, ...values.electrodes);
+    }
+
+    /**
+     * Migrate v2 session values to v3: move a root-level `observed_effect_comments`
+     * into the comment of the first observed effect for every stimulation.
+     * If a stimulation has no observed effects, the root comment is dropped.
+     */
+    private static migrateV2ToV3(values: StimulationSessionValues): StimulationSessionValues {
+        const migrated = { ...values };
+        migrated.electrodes = values.electrodes.map((e) => ({
+            ...e,
+            stimulationPoints: e.stimulationPoints.map((sp) => ({
+                ...sp,
+                stimulations: sp.stimulations.map((stim) => {
+                    const effect = stim.effect as { observed_effect_comments?: string } & StimulationEffects;
+                    const rootComment = effect.observed_effect_comments ?? '';
+                    return {
+                        ...stim,
+                        effect: {
+                            observed_effect: (effect.observed_effect ?? []).map((eff, i) => ({
+                                ...eff,
+                                comment: i === 0 && rootComment !== '' ? rootComment : (eff.comment ?? ''),
+                            })),
+                            epi_manifestation: effect.epi_manifestation,
+                            contact_in_epi_zone: effect.contact_in_epi_zone,
+                            contact_in_epi_zone_comments: effect.contact_in_epi_zone_comments,
+                            post_discharge: effect.post_discharge,
+                            pd_duration: effect.pd_duration,
+                            pd_local: effect.pd_local,
+                            pd_type: effect.pd_type,
+                            crisis: effect.crisis,
+                            crisis_comments: effect.crisis_comments,
+                        },
+                    };
+                }),
+            })),
+        }));
+        return migrated;
     }
 
     private static migrateV1ToV2(data: StimulationFormValuesV1): StimulationSessionValues {
@@ -97,21 +141,25 @@ export class SessionPersistenceService {
                             subcategory: stim.task.subcategory,
                             characteristic: stim.task.characteristic,
                         },
-                        effect: {
-                            observed_effect: Array.isArray(stim.effect.observed_effect)
+                        effect: (() => {
+                            const observedEffects = (Array.isArray(stim.effect.observed_effect)
                                 ? stim.effect.observed_effect
-                                : [stim.effect.observed_effect],
-                            observed_effect_comments: stim.effect.observed_effect_comments,
-                            epi_manifestation: stim.effect.epi_manifestation,
-                            contact_in_epi_zone: stim.effect.contact_in_epi_zone,
-                            contact_in_epi_zone_comments: stim.effect.contact_in_epi_zone_comments,
-                            post_discharge: stim.effect.post_discharge,
-                            pd_duration: stim.effect.pd_duration,
-                            pd_local: stim.effect.pd_local,
-                            pd_type: stim.effect.pd_type,
-                            crisis: stim.effect.crisis,
-                            crisis_comments: stim.effect.crisis_comments,
-                        },
+                                : [stim.effect.observed_effect]
+                            ).map((eff) => ({ ...eff, comment: '' } as StimulationObservedEffect));
+                            return {
+                                observed_effect: observedEffects,
+                                observed_effect_comments: stim.effect.observed_effect_comments,
+                                epi_manifestation: stim.effect.epi_manifestation,
+                                contact_in_epi_zone: stim.effect.contact_in_epi_zone,
+                                contact_in_epi_zone_comments: stim.effect.contact_in_epi_zone_comments,
+                                post_discharge: stim.effect.post_discharge,
+                                pd_duration: stim.effect.pd_duration,
+                                pd_local: stim.effect.pd_local,
+                                pd_type: stim.effect.pd_type,
+                                crisis: stim.effect.crisis,
+                                crisis_comments: stim.effect.crisis_comments,
+                            } as StimulationEffects & { observed_effect_comments?: string };
+                        })(),
                     })),
                 };
             }),
