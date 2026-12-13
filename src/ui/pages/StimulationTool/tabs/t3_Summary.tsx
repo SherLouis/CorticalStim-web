@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { ActionIcon, Alert, Box, Button, Checkbox, Group, Modal, MultiSelect, Popover, Text, Tooltip } from "@mantine/core";
+import { ActionIcon, Alert, Box, Button, Checkbox, Group, Modal, MultiSelect, Popover, Stack, Text, Tooltip } from "@mantine/core";
 import { useListState } from "@mantine/hooks";
 import { IconAlertTriangle, IconFileTypeCsv, IconFileTypePdf, IconFilterBolt, IconFilterOff, IconTableOptions, IconTrash, IconEdit } from "@tabler/icons-react";
 import sortBy from 'lodash.sortby';
@@ -14,7 +14,7 @@ import { StimulationLocation } from "@/core/domain/stimulationPoint";
 import { computeChargeDensity, getStimPointDisplayLabel, getStimPointLabel } from "@/core/domain/utils";
 import { formatEpiManifestation, formatSelectedObservedEffect } from "@/ui/components/StimulationEffectSelection";
 import { formatSelectedTask } from "@/ui/components/StimulationTaskSelection";
-import { Result } from "@/ui/core/types";
+import { Result, StimulationObservedEffectFormValues } from "@/ui/core/types";
 import { exportResultsToCsv } from "@/ui/tools/csvExport";
 import { exportResultsToPdf } from "@/ui/tools/pdfExport";
 
@@ -65,6 +65,16 @@ const hasRelevantEffect = (record: Result): boolean => {
     );
 };
 
+const formatSelectedObservedEffectNumbered = (effects: StimulationObservedEffectFormValues[]): string => {
+    return effects
+        .map((effect, i) => {
+            const label = formatSelectedObservedEffect(effect);
+            return label === '-' ? '' : `${i + 1}. ${label}`;
+        })
+        .filter(Boolean)
+        .join('\n') || '-';
+};
+
 const allColumnsProps = { sortable: true, resizable: false, draggable: false, toggleable: false };
 
 function SummaryTab({ store, filters, onEdit }: SummaryTabProps) {
@@ -90,8 +100,8 @@ function SummaryTab({ store, filters, onEdit }: SummaryTabProps) {
                         length_path: stim.parameters.lengthPath,
                         charge_density: computeChargeDensity(stim.parameters.amplitude, stim.parameters.lengthPath),
                         task: formatSelectedTask(stim.task),
-                        cognitive_effect: formatSelectedObservedEffect(stim.effect.observed_effect),
-                        observed_effect_comments: stim.effect.observed_effect_comments,
+                        cognitive_effect: formatSelectedObservedEffectNumbered(stim.effect.observed_effect),
+                        observed_effect_comments: stim.effect.observed_effect.map((effect) => effect.comment),
                         epi_manifestation: formatEpiManifestation(stim.effect.epi_manifestation, t),
                         contact_in_epi_zone: stim.effect.contact_in_epi_zone,
                         contact_in_epi_zone_comments: stim.effect.contact_in_epi_zone_comments,
@@ -215,8 +225,23 @@ function SummaryTab({ store, filters, onEdit }: SummaryTabProps) {
             ...allColumnsProps
         },
         { accessor: 'task', title: t('pages.stimulationTool.summary.results_table.task_title'), ...allColumnsProps },
-        { accessor: 'cognitive_effect', title: t('pages.stimulationTool.summary.results_table.observed_effect_title'), ...allColumnsProps },
-        { accessor: 'observed_effect_comments', title: t('pages.stimulationTool.summary.results_table.observed_effect_comments_title'), defaultToggle: false, ...allColumnsProps },
+        { accessor: 'cognitive_effect', title: t('pages.stimulationTool.summary.results_table.observed_effect_title'), render: (result: Result) => {
+            const lines = result.cognitive_effect.split('\n').filter(Boolean);
+            return (
+                <Stack spacing={0}>
+                    {lines.map((line, i) => <Text key={i} size="xs">{line}</Text>)}
+                </Stack>
+            );
+        }, ...allColumnsProps },
+        { accessor: 'observed_effect_comments', title: t('pages.stimulationTool.summary.results_table.observed_effect_comments_title'), defaultToggle: false, render: (result: Result) => {
+            const lines = result.observed_effect_comments.map((comment, i) => comment ? `${i + 1}. ${comment}` : null).filter(Boolean);
+            if (!lines.length) return '-';
+            return (
+                <Stack spacing={0}>
+                    {lines.map((line, i) => <Text key={i} size="xs">{line}</Text>)}
+                </Stack>
+            );
+        }, ...allColumnsProps },
         { accessor: 'epi_manifestation', title: t('pages.stimulationTool.summary.results_table.epi_manifestation_title'), ...allColumnsProps },
         { accessor: 'contact_in_epi_zone', title: t('pages.stimulationTool.summary.results_table.contact_in_epi_zone_title'), render: (result: Result) => formatYesNoUnknown(result.contact_in_epi_zone, t), ...allColumnsProps },
         { accessor: 'contact_in_epi_zone_comments', title: t('pages.stimulationTool.summary.results_table.contact_in_epi_zone_comments_title'), defaultToggle: false, ...allColumnsProps },

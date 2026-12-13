@@ -1,4 +1,5 @@
 import { StimulationLocation } from '@/core/domain';
+import { StimulationObservedEffectFormValues } from '@/ui/core/types';
 
 import { StimulationSessionStore } from './stimulationSessionStore';
 import { StimulationParameters } from '../../domain/stimulation';
@@ -114,7 +115,6 @@ test('addStimulation', () => {
         task: { category: 'language', subcategory: 'naming', characteristic: 'overt' },
         effect: { 
             observed_effect: [], 
-            observed_effect_comments: '', 
             epi_manifestation: '', 
             contact_in_epi_zone: 'unknown', 
             contact_in_epi_zone_comments: '', 
@@ -146,7 +146,6 @@ test('deleteStimulation removes stimulation by indices', () => {
         task: { category: 'language', subcategory: 'naming', characteristic: 'overt' },
         effect: { 
             observed_effect: [], 
-            observed_effect_comments: '', 
             epi_manifestation: '', 
             contact_in_epi_zone: 'unknown', 
             contact_in_epi_zone_comments: '', 
@@ -165,7 +164,6 @@ test('deleteStimulation removes stimulation by indices', () => {
         task: { category: 'memory', subcategory: 'recall', characteristic: 'verbal' },
         effect: { 
             observed_effect: [], 
-            observed_effect_comments: '', 
             epi_manifestation: '', 
             contact_in_epi_zone: 'unknown', 
             contact_in_epi_zone_comments: '', 
@@ -202,7 +200,6 @@ test('deleteStimulation handles out of bounds indices gracefully', () => {
         task: { category: 'language', subcategory: 'naming', characteristic: 'overt' },
         effect: { 
             observed_effect: [], 
-            observed_effect_comments: '', 
             epi_manifestation: '', 
             contact_in_epi_zone: 'unknown', 
             contact_in_epi_zone_comments: '', 
@@ -245,7 +242,6 @@ test('deleteStimulation marks dirty', () => {
         task: { category: 'language', subcategory: 'naming', characteristic: 'overt' },
         effect: { 
             observed_effect: [], 
-            observed_effect_comments: '', 
             epi_manifestation: '', 
             contact_in_epi_zone: 'unknown', 
             contact_in_epi_zone_comments: '', 
@@ -276,12 +272,12 @@ test('loadFromJson captures snapshot and clears dirty', () => {
     expect(store.electrodeCount).toBe(0);
 });
 
-test('toJson includes schemaVersion 2', () => {
+test('toJson includes schemaVersion 3', () => {
     const store = new StimulationSessionStore();
     store.loadFromJson(JSON.stringify({ schemaVersion: 2, patientId: 'p1', electrodeParameters: { id: 't', manufacturer: '', model: 't', nContacts: 2, separation: 1, diameter: 2, length: 3 }, electrodes: [] }));
     const json = store.toJson();
     const parsed = JSON.parse(json);
-    expect(parsed.schemaVersion).toBe(2);
+    expect(parsed.schemaVersion).toBe(3);
     expect(parsed.patientId).toBe('p1');
 });
 
@@ -336,7 +332,6 @@ test('updateStimulation replaces stimulation by indices', () => {
         task: { category: 'language', subcategory: 'naming', characteristic: 'overt' },
         effect: { 
             observed_effect: [], 
-            observed_effect_comments: '', 
             epi_manifestation: '', 
             contact_in_epi_zone: 'unknown', 
             contact_in_epi_zone_comments: '', 
@@ -356,8 +351,7 @@ test('updateStimulation replaces stimulation by indices', () => {
         parameters: new StimulationParameters({ amplitude: 3.0, duration: 4, frequency: 60, lengthPath: 400 }),
         task: { category: 'memory', subcategory: 'recall', characteristic: 'verbal' },
         effect: { 
-            observed_effect: [], 
-            observed_effect_comments: 'Updated effect', 
+            observed_effect: [{ class: '', descriptor: '', details: '', comment: 'Updated effect' }], 
             epi_manifestation: 'Updated', 
             contact_in_epi_zone: 'yes', 
             contact_in_epi_zone_comments: '', 
@@ -376,7 +370,7 @@ test('updateStimulation replaces stimulation by indices', () => {
     expect(updated.time).toBe('2024-01-01T10:30:00Z');
     expect(updated.parameters.amplitude).toBe(3.0);
     expect(updated.task.category).toBe('memory');
-    expect(updated.effect.observed_effect_comments).toBe('Updated effect');
+    expect(updated.effect.observed_effect[0].comment).toBe('Updated effect');
     expect(store.isDirty).toBe(true);
 });
 
@@ -391,7 +385,6 @@ test('updateStimulation handles out of bounds indices gracefully', () => {
         task: { category: 'language', subcategory: 'naming', characteristic: 'overt' },
         effect: { 
             observed_effect: [], 
-            observed_effect_comments: '', 
             epi_manifestation: '', 
             contact_in_epi_zone: 'unknown', 
             contact_in_epi_zone_comments: '', 
@@ -412,7 +405,6 @@ test('updateStimulation handles out of bounds indices gracefully', () => {
         task: { category: 'memory', subcategory: 'recall', characteristic: 'verbal' },
         effect: { 
             observed_effect: [], 
-            observed_effect_comments: '', 
             epi_manifestation: '', 
             contact_in_epi_zone: 'unknown', 
             contact_in_epi_zone_comments: '', 
@@ -458,8 +450,7 @@ test('loadFromJson restores the five most recent unique tasks and effects', () =
             parameters: new StimulationParameters({ amplitude: index + 1 }),
             task: { category: task, subcategory: '', characteristic: '' },
             effect: {
-                observed_effect: [{ class: effects[index], descriptor: '', details: '' }],
-                observed_effect_comments: '',
+                observed_effect: [{ class: effects[index], descriptor: '', details: '', comment: '' }],
                 epi_manifestation: '',
                 contact_in_epi_zone: 'unknown',
                 contact_in_epi_zone_comments: '',
@@ -484,4 +475,20 @@ test('loadFromJson restores the five most recent unique tasks and effects', () =
     ]);
     expect(loaded.lastParams.amplitude).toBe(7);
     expect(loaded.isDirty).toBe(false);
+});
+
+test('pushLastEffect does not retain effect comments', () => {
+    const store = new StimulationSessionStore();
+    const effectWithComment = {
+        class: 'Sensory',
+        descriptor: 'Visual',
+        details: 'Illusion',
+        comment: 'Do not retain this',
+    } as StimulationObservedEffectFormValues;
+
+    store.pushLastEffect(effectWithComment);
+
+    expect(store.lastCognitiveEffectValues).toEqual([
+        { class: 'Sensory', descriptor: 'Visual', details: 'Illusion', comment: '' },
+    ]);
 });

@@ -102,7 +102,7 @@ export default function StimulationEffectSelection({ form, observed_effect_last_
                             {t('pages.stimulationTool.stimulation.effect.no_effect')}
                         </Button>
                         <Button compact size="sm" leftIcon={<IconPlus size={14} />}
-                            onClick={() => addEffect({ class: "", descriptor: "", details: "" })}>
+                            onClick={() => addEffect({ class: "", descriptor: "", details: "", comment: "" })}>
                             {t('pages.stimulationTool.stimulation.effect.add_effect')}
                         </Button>
                     </Group>
@@ -152,22 +152,24 @@ export default function StimulationEffectSelection({ form, observed_effect_last_
                 <Stack w={"100%"} h={"100%"} spacing={0}>
                     <Box h={"90%"}>
                         {activeEffectIndex !== null && form.values.observed_effect[activeEffectIndex] ? (
-                            <CognitiveEffectTable
-                                cognitive_values={form.values.observed_effect[activeEffectIndex]}
-                                handleValueChange={handleCognitiveEffectValueChange}
-                                t={t}
-                            />
+                            <Stack h={"100%"} spacing={0}>
+                                <CognitiveEffectTable
+                                    cognitive_values={form.values.observed_effect[activeEffectIndex]}
+                                    handleValueChange={handleCognitiveEffectValueChange}
+                                    t={t}
+                                />
+                                <TextInput
+                                    h={"10%"}
+                                    placeholder={t("pages.stimulationTool.stimulation.effect.comments_label")}
+                                    {...form.getInputProps(`observed_effect.${activeEffectIndex}.comment`)}
+                                />
+                            </Stack>
                         ) : (
                             <Flex h={"100%"} align={"center"} justify={"center"}>
                                 <Text c="dimmed">{t('pages.stimulationTool.stimulation.effect.no_active_effect')}</Text>
                             </Flex>
                         )}
                     </Box>
-                    <TextInput
-                        h={"10%"}
-                        placeholder={t("pages.stimulationTool.stimulation.effect.comments_label")}
-                        {...form.getInputProps('observed_effect_comments')}
-                    />
                 </Stack>
             </Box>
         </Group>
@@ -523,7 +525,7 @@ const CognitiveEffectTable = ({ cognitive_values, handleValueChange, t }: Cognit
     );
 }
 
-export const NO_EFFECT: StimulationObservedEffectFormValues = { class: "None", descriptor: "", details: "" };
+export const NO_EFFECT: StimulationObservedEffectFormValues = { class: "None", descriptor: "", details: "", comment: "" };
 
 interface CognitiveEffectTableProps {
     cognitive_values: StimulationObservedEffectFormValues;

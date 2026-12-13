@@ -2,11 +2,11 @@ export interface StimulationObservedEffect {
     class: string;
     descriptor: string;
     details: string;
+    comment: string;
 }
 
 export interface StimulationEffects {
     observed_effect: StimulationObservedEffect[];
-    observed_effect_comments: string;
     epi_manifestation: string;
     contact_in_epi_zone: string;
     contact_in_epi_zone_comments: string;

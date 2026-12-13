@@ -52,7 +52,7 @@ const StimulationsTab = function StimulationsTab({ store, viewPointSummary, edit
         validateInputOnBlur: true, validateInputOnChange: true
     });
     const task_form = useForm<StimulationTaskFormValues>({ initialValues: { category: "", subcategory: "", characteristic: "" } });
-    const effect_form = useForm<StimulationEffectsValues>({ initialValues: { observed_effect: [], observed_effect_comments: "", epi_manifestation: "", contact_in_epi_zone: "unknown", contact_in_epi_zone_comments: "", post_discharge: false, pd_duration: undefined, pd_local: "local", pd_type: "", crisis: false, crisis_comments: "" } });
+    const effect_form = useForm<StimulationEffectsValues>({ initialValues: { observed_effect: [], epi_manifestation: "", contact_in_epi_zone: "unknown", contact_in_epi_zone_comments: "", post_discharge: false, pd_duration: undefined, pd_local: "local", pd_type: "", crisis: false, crisis_comments: "" } });
 
     // Last used values (read from store so they survive tab switching when keepMounted={false}).
     // Load existing stimulation data when in edit mode
@@ -93,7 +93,6 @@ const StimulationsTab = function StimulationsTab({ store, viewPointSummary, edit
             effect_form.setValues({
                 // Keep MobX observables in the session store out of Mantine's local form state.
                 observed_effect: stimulation.effect.observed_effect.map((effect) => ({ ...effect })),
-                observed_effect_comments: stimulation.effect.observed_effect_comments,
                 epi_manifestation: stimulation.effect.epi_manifestation,
                 contact_in_epi_zone: stimulation.effect.contact_in_epi_zone,
                 contact_in_epi_zone_comments: stimulation.effect.contact_in_epi_zone_comments,
@@ -234,8 +233,15 @@ const StimulationsTab = function StimulationsTab({ store, viewPointSummary, edit
         }
     }
 
-    const getSelectedPointObservedEffect = () => {
-        return formatSelectedObservedEffect(effect_form.values.observed_effect);
+    const getSelectedPointObservedEffect = (): string[] => {
+        return effect_form.values.observed_effect.map((effect) => {
+            const label = formatSelectedObservedEffect(effect);
+            if (label === '-') {
+                return '-';
+            }
+            const comment = effect.comment && effect.comment.trim() !== '' ? ` - ${effect.comment}` : '';
+            return `${label}${comment}`;
+        });
     }
 
     const isSelectedPointObservedEffectSelected = useMemo<boolean>(
@@ -447,7 +453,7 @@ interface CentralBarProps {
     effect_form: UseFormReturnType<StimulationEffectsValues>;
     handleSubmit: () => void;
     getSelectedPointLocation: () => string;
-    getSelectedPointObservedEffect: () => string;
+    getSelectedPointObservedEffect: () => string[];
     allowStimulationTimeSet: boolean;
     isSelectedPointObservedEffectSelected: boolean;
     getSelectedPointEpiManifEffect: () => string;
@@ -541,18 +547,22 @@ const CentralBar = ({
                     </Center>
 
                     {/** Implantation ROI or selected Effect */}
-                    <Stack sx={{ flex: 3, minWidth: 0 }} h={"100%"} align="center" justify="center">
+                    <Stack sx={{ flex: 5, minWidth: 0 }} h={"100%"} align="center" justify="center">
                         <Text fz={"lg"} fw={"bold"} display={stimTimeSet ? 'none' : 'block'}>{getSelectedPointLocation()}</Text>
-                        <Stack display={stimTimeSet ? 'block' : 'none'} align="flex-start" justify="center" spacing={2}>
+                        <Stack h="100%" w="100%" display={stimTimeSet ? 'flex' : 'none'} align="flex-start" justify="center" spacing={2}>
                             <Text fz={"lg"} fw={"bold"}>{t('pages.stimulationTool.stimulation.effect.observed_effect_label')}:</Text>
-                            <ScrollArea h={40} type="auto" sx={{ overflowX: 'hidden' }}>
-                                <Text fz={"lg"}>{getSelectedPointObservedEffect()}</Text>
+                            <ScrollArea type="auto" sx={{ flex: 1, minHeight: 0, minWidth: 0, width: '100%' }}>
+                                <Stack spacing={0} sx={{ width: 'max-content', minWidth: '100%' }}>
+                                    {getSelectedPointObservedEffect().map((line, i) => (
+                                        <Text sx={{ whiteSpace: 'nowrap' }} key={i} fz={"lg"}>{line}</Text>
+                                    ))}
+                                </Stack>
                             </ScrollArea>
                         </Stack>
                     </Stack>
 
                     {/** Time selection / Save button */}
-                    <Group position="center" align="center" h={"100%"} noWrap sx={{ flex: 3, minWidth: 0 }} >
+                    <Group position="center" align="center" h={"100%"} noWrap sx={{ flex: 2, minWidth: 0 }} >
                         <Group position="center" align="center" h={"100%"} w={"100%"} spacing={"xs"}>
                             {!stimTimeSet &&
                                 <HoverCard disabled={allowStimulationTimeSet}>
@@ -625,7 +635,7 @@ const CentralBar = ({
                     </Group>
 
                     {/** Parameters & Task or Manif & EEG */}
-                    <Box sx={{ flex: 5, minWidth: 160, overflowY: "auto" }} h={"100%"} p={0} m={0}>
+                    <Box sx={{ flex: 6, minWidth: 160, overflowY: "auto" }} h={"100%"} p={0} m={0}>
                         {/** Task & Parameters when stim time is not set, or always in edit mode */}
                         <Stack h={"100%"} w={"100%"} align="flex-start" justify="center" spacing={"sm"} display={stimTimeSet && !isEditMode ? 'none' : 'flex'}>
                             <Text fz={"sm"}><strong>{t('pages.stimulationTool.stimulation.task_title')} : </strong>{formatSelectedTask(task_form.values)}</Text>

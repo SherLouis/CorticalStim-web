@@ -34,13 +34,13 @@ export const toStimulationObservedEffect = (values: StimulationObservedEffectFor
         class: values.class,
         descriptor: values.descriptor,
         details: values.details,
+        comment: values.comment,
     };
 };
 
 export const toStimulationEffects = (values: StimulationEffectsValues): StimulationEffects => {
     return {
         observed_effect: values.observed_effect.map(toStimulationObservedEffect),
-        observed_effect_comments: values.observed_effect_comments,
         epi_manifestation: values.epi_manifestation,
         contact_in_epi_zone: values.contact_in_epi_zone,
         contact_in_epi_zone_comments: values.contact_in_epi_zone_comments,
